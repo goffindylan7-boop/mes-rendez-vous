@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827"><link rel="manifest" href="manifest.json">
+<title>Mes Rendez-vous</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f4f6;color:#111827}
+header{background:#111827;color:#fff;padding:18px 16px;position:sticky;top:0;z-index:5}
+h1{margin:0;font-size:22px}header p{margin:5px 0 0;color:#d1d5db;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px 12px 90px}.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 2px 10px #0001}
+.month{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.month h2{margin:0;font-size:19px;text-transform:capitalize}
+button{border:0;border-radius:11px;padding:11px 13px;font-size:14px;font-weight:700;cursor:pointer}.navbtn{background:#e5e7eb}
+.primary{background:#111827;color:#fff}.danger{background:#fee2e2;color:#991b1b}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}.week div{text-align:center;font-size:11px;font-weight:700;color:#6b7280;padding:5px 0}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.day{min-height:70px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:9px;padding:5px;position:relative;text-align:left}
+.day.other{opacity:.35}.day.today{border:2px solid #111827}.day.selected{background:#eef2ff}.num{font-weight:700;font-size:13px}.dot{display:block;margin-top:4px;background:#111827;color:#fff;border-radius:6px;padding:2px 4px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.item{border-left:4px solid #111827;background:#f9fafb;border-radius:10px;padding:11px;margin-top:9px}.muted{font-size:13px;color:#6b7280}.badge{font-size:11px;padding:4px 7px;background:#e5e7eb;border-radius:99px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;margin-top:5px}label{display:block;font-size:13px;font-weight:700;margin-top:10px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.hidden{display:none!important}nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ddd;padding:9px;z-index:10}nav button{width:100%;max-width:740px;display:block;margin:auto}
+.empty{text-align:center;color:#6b7280;padding:18px 4px}
+</style>
+</head>
+<body>
+<header><h1>📅 Mes Rendez-vous</h1><p>Votre calendrier de rendez-vous</p></header>
+<main>
+<section id="home">
+<div class="card">
+<div class="month"><button class="navbtn" onclick="moveMonth(-1)">‹</button><h2 id="monthTitle"></h2><button class="navbtn" onclick="moveMonth(1)">›</button></div>
+<div class="actions"><button class="navbtn" onclick="goToday()">Aujourd'hui</button><button class="primary" onclick="showForm()">➕ Nouveau rendez-vous</button></div>
+</div>
+<div class="card">
+<div class="week"><div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div></div>
+<div id="calendar" class="calendar"></div>
+</div>
+<div class="card">
+<div class="row"><h2 id="selectedTitle" style="margin:0;font-size:18px"></h2><span id="count" class="badge">0</span></div>
+<div id="list"></div>
+</div>
+</section>
+
+<section id="form" class="hidden"><div class="card">
+<h2 style="margin-top:0">Nouveau rendez-vous</h2>
+<label>Nom du client<input id="client" placeholder="Ex. Jean Dupont"></label>
+<label>Téléphone<input id="phone" type="tel" placeholder="0470..."></label>
+<label>Adresse<input id="address" placeholder="Adresse"></label>
+<div class="grid2"><label>Date<input id="date" type="date"></label><label>Heure<input id="time" type="time"></label></div>
+<label>Prestation / motif<input id="service" placeholder="Ex. Rendez-vous client"></label>
+<div class="grid2"><label>Prix (€)<input id="price" type="number" min="0" step=".01"></label>
+<label>Statut<select id="status"><option>À confirmer</option><option>Confirmé</option><option>Terminé</option><option>Annulé</option></select></label></div>
+<label>Remarque<textarea id="note" rows="3"></textarea></label>
+<div class="actions" style="margin-top:14px"><button class="navbtn" onclick="showHome()">Annuler</button><button class="primary" onclick="save()">💾 Enregistrer</button></div>
+</div></section>
+</main>
+<nav><button class="primary" onclick="showForm()">➕ Ajouter un rendez-vous</button></nav>
+
+<script>
+const KEY="mes_rdv_calendrier_v2";let data=JSON.parse(localStorage.getItem(KEY)||"[]");
+let view=new Date(), selected=today(); const $=id=>document.getElementById(id);
+function today(){return new Date().toISOString().slice(0,10)}
+function pad(n){return String(n).padStart(2,"0")}
+function iso(y,m,d){return y+"-"+pad(m+1)+"-"+pad(d)}
+function showHome(){ $("home").classList.remove("hidden");$("form").classList.add("hidden");render()}
+function showForm(){ $("home").classList.add("hidden");$("form").classList.remove("hidden");$("date").value=selected||today();$("time").value="09:00"}
+function save(){
+let r={id:Date.now(),client:$("client").value.trim(),phone:$("phone").value.trim(),address:$("address").value.trim(),date:$("date").value,time:$("time").value,service:$("service").value.trim(),price:$("price").value,status:$("status").value,note:$("note").value.trim()};
+if(!r.client||!r.date||!r.time){alert("Nom, date et heure sont obligatoires.");return}
+data.push(r);localStorage.setItem(KEY,JSON.stringify(data));selected=r.date;view=new Date(r.date+"T12:00:00");showHome();alert("Rendez-vous enregistré !")
+}
+function moveMonth(n){view.setMonth(view.getMonth()+n);renderCalendar()}
+function goToday(){view=new Date();selected=today();render()}
+function render(){
+renderCalendar();renderList();
+}
+function renderCalendar(){
+let y=view.getFullYear(),m=view.getMonth();$("monthTitle").textContent=new Intl.DateTimeFormat("fr-BE",{month:"long",year:"numeric"}).format(view);
+let first=new Date(y,m,1), start=(first.getDay()+6)%7, days=new Date(y,m+1,0).getDate(), prev=new Date(y,m,0).getDate();
+let cells="";
+for(let i=0;i<42;i++){let d=i-start+1, yy=y,mm=m,dd=d,other=false;if(d<1){dd=prev+d;mm--;other=true}else if(d>days){dd=d-days;mm++;other=true}
+let key=iso(yy,mm,dd), rs=data.filter(r=>r.date===key); if(mm<0){key=iso(y-1,11,dd)} if(mm>11){key=iso(y+1,0,dd)}
+rs=data.filter(r=>r.date===key);
+let cls="day "+(other?"other ":"")+(key===today()?"today ":"")+(key===selected?"selected":"");
+cells+=`<button class="${cls}" onclick="selectDay('${key}')"><span class="num">${dd}</span>${rs.slice(0,2).map(r=>`<span class="dot">${esc(r.time)} ${esc(r.client)}</span>`).join("")}${rs.length>2?`<span class="muted">+${rs.length-2}</span>`:""}</button>`;
+}
+$("calendar").innerHTML=cells;
+}
+function selectDay(k){selected=k;let dt=new Date(k+"T12:00:00");view=dt;render()}
+function renderList(){
+let arr=data.filter(r=>r.date===selected).sort((a,b)=>a.time.localeCompare(b.time));$("selectedTitle").textContent="Rendez-vous du "+fr(selected);$("count").textContent=arr.length;
+$("list").innerHTML=arr.length?arr.map(r=>`<div class="item"><div class="row"><strong>${esc(r.time)} — ${esc(r.client)}</strong><span class="badge">${esc(r.status)}</span></div><div class="muted">${esc(r.service||"Sans motif")}</div>${r.phone?"📞 "+esc(r.phone)+"<br>":""}${r.address?"📍 "+esc(r.address)+"<br>":""}${r.price?"💶 "+Number(r.price).toFixed(2)+" €":""}${r.note?`<div class="muted">📝 ${esc(r.note)}</div>`:""}<div style="margin-top:8px"><button class="danger" onclick="del(${r.id})">Supprimer</button></div></div>`).join(""):`<div class="empty">Aucun rendez-vous pour cette journée.</div>`;
+}
+function del(id){if(confirm("Supprimer ce rendez-vous ?")){data=data.filter(r=>r.id!==id);localStorage.setItem(KEY,JSON.stringify(data));render()}}
+function fr(s){return new Intl.DateTimeFormat("fr-BE",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(s+"T12:00:00"))}
+function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body></html>
